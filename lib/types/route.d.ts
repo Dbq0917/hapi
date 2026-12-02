@@ -155,6 +155,36 @@ export type RouteOptionsCache = {
  * * credentials - if true, allows user credentials to be sent ('Access-Control-Allow-Credentials'). Defaults to false.
  * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-routeoptionscors)
  */
+
+/**
+ * @default false (concurrency unlimited).
+ * Route-level concurrency gate. Limits how many requests can execute the route handler at the same time, with excess requests waiting in a bounded first-in-first-out queue. Requests are rejected
+ * with a Service Unavailable (503) error carrying a `Retry-After` header when the queue is full or the request waited longer than `maxWait`.
+ */
+export interface RouteOptionsConcurrency {
+
+    /**
+     * Maximum number of requests executing the route handler at the same time. Must be a positive integer.
+     */
+    maxActive: number;
+
+    /**
+     * Maximum number of requests allowed to wait in the queue when `maxActive` slots are taken. A request arriving when the queue is full is rejected with a 503 error. Must be zero or a positive
+     * integer.
+     */
+    maxQueue: number;
+
+    /**
+     * Maximum time in milliseconds a request is allowed to wait in the queue before being rejected with a 503 error. Must be a positive integer.
+     */
+    maxWait: number;
+
+    /**
+     * Value in seconds sent in the `Retry-After` header of 503 responses returned when the queue is full or the wait times out. Must be zero or a positive integer.
+     */
+    retryAfter: number;
+}
+
 export interface RouteOptionsCors {
     /**
      * an array of allowed origin servers strings ('Access-Control-Allow-Origin'). The array can contain any combination of fully qualified origins along with origin strings containing a wildcard '*'
@@ -669,6 +699,13 @@ export interface CommonRouteProperties<Refs extends ReqRef = ReqRefDefaults> {
      * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-routeoptionscache)
      */
     cache?: false | RouteOptionsCache | undefined;
+
+    /**
+     * @default false (no concurrency limit).
+     * Route-level concurrency gate. When set, at most `maxActive` requests execute the handler concurrently; additional requests wait in a bounded first-in-first-out queue. When the queue is full or a
+     * request waits longer than `maxWait` milliseconds, the request fails with a Service Unavailable (503) error whose `Retry-After` header is set to `retryAfter` seconds.
+     */
+    concurrency?: false | RouteOptionsConcurrency | undefined;
 
     /**
      * An object where each key is a content-encoding name and each value is an object with the desired encoder settings. Note that decoder settings are set in compression.

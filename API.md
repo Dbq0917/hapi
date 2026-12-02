@@ -2866,6 +2866,29 @@ response. Caching can be customized using an object with the following options:
 
 The default `Cache-Control: no-cache` header can be disabled by setting `cache` to `false`.
 
+### <a name="route.options.concurrency" /> `route.options.concurrency`
+
+Default value: `false` (no limit).
+
+A route-level concurrency gate used to bound how much work the route runs at the same time. When
+enabled, at most `maxActive` requests execute the route handler concurrently. Additional requests
+wait in a bounded first-in-first-out queue until an execution slot becomes available. When the
+queue is full, or a queued request has waited longer than `maxWait` milliseconds, the request fails
+with a `503 Service Unavailable` error whose `Retry-After` header is set to `retryAfter` seconds.
+Requests already executing are never displaced by new arrivals.
+
+Set to `false` to leave the route unlimited, or to an object with:
+
+- `maxActive` - the maximum number of requests executing the route handler at the same time. Must
+  be a positive integer.
+- `maxQueue` - the maximum number of requests allowed to wait for an execution slot. A request that
+  arrives when the queue already holds `maxQueue` waiters is rejected immediately. Must be zero or
+  a positive integer.
+- `maxWait` - the maximum time in milliseconds a request may spend waiting in the queue before it
+  is rejected. Must be a positive integer.
+- `retryAfter` - the value in seconds sent in the `Retry-After` header of a rejection response.
+  Must be zero or a positive integer.
+
 ### <a name="route.options.compression" /> `route.options.compression`
 
 An object where each key is a content-encoding name and each value is an object with the desired

@@ -577,3 +577,32 @@ const qsParsedRoute: ServerRoute<{ Query: { filter: Record<string, unknown>; q?:
 };
 
 server.route(qsParsedRoute);
+
+// Route-level concurrency gate option
+
+const gatedRoute: ServerRoute = {
+    method: 'GET',
+    path: '/export',
+    options: {
+        concurrency: {
+            maxActive: 2,
+            maxQueue: 10,
+            maxWait: 5000,
+            retryAfter: 30
+        }
+    },
+    handler: (request, h) => 'export'
+};
+
+server.route(gatedRoute);
+
+const disabledGateRoute: ServerRoute = {
+    method: 'GET',
+    path: '/ungated',
+    options: {
+        concurrency: false
+    },
+    handler: (request, h) => 'ok'
+};
+
+server.route(disabledGateRoute);
