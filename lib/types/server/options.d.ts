@@ -13,6 +13,65 @@ export interface ServerOptionsCompression {
 }
 
 /**
+ * A single request audit log entry. Entries written by the current version use `v: 2`. Entries read back from
+ * legacy plain text volumes use `v: 1` with defaults filled in for the fields the legacy format does not carry.
+ * Lines that can be parsed neither as JSON nor as the legacy format are preserved as `{ corrupt: true, raw }`.
+ */
+export interface AuditEntry {
+    v: number;
+    time: number;
+    seq: number;
+    pid: number;
+    id: string | null;
+    method: string;
+    path: string;
+    status: number;
+    ms: number;
+    corrupt?: boolean;
+    raw?: string;
+}
+
+/**
+ * The request completion audit log. Available as `server.audit` when `server.options.audit` is configured.
+ */
+export interface ServerAudit {
+    /**
+     * Appends a single entry to the audit log. Write failures (e.g. a full disk) are swallowed and never
+     * affect in-flight requests.
+     */
+    append(entry: Partial<AuditEntry>): void;
+
+    /**
+     * Reads back all entries from every segment of the audit volume, oldest first.
+     */
+    read(): Promise<AuditEntry[]>;
+
+    /**
+     * Closes the underlying file handle.
+     */
+    close(): void;
+}
+
+export interface ServerOptionsAudit {
+    /**
+     * The directory holding the audit volume.
+     */
+    path: string;
+
+    /**
+     * @default 10485760 (10 MB).
+     * The size at which the current segment is rotated.
+     */
+    maxBytes?: number;
+
+    /**
+     * @default 5.
+     * The maximum number of segments kept, including the current one.
+     */
+    maxFiles?: number;
+}
+
+/**
  * Empty interface to allow for custom augmentation.
  */
 
@@ -42,6 +101,15 @@ export interface ServerOptions {
      * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-serveroptionsapp)
      */
     app?: ServerOptionsApp | undefined;
+
+    /**
+     * @default false.
+     * Enables the request completion audit log. Each completed request is appended as a single JSON line to
+     * `requests.log` inside the configured directory. Writes are atomic across processes sharing the same
+     * volume, the volume is rotated by size, and write failures never affect the request being logged.
+     * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-serveroptionsaudit)
+     */
+    audit?: false | ServerOptionsAudit | undefined;
 
     /**
      * @default true.

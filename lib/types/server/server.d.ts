@@ -48,7 +48,7 @@ import {
     ServerMethodConfigurationObject,
     ServerMethods
 } from './methods';
-import { ServerOptions } from './options';
+import { ServerAudit, ServerOptions } from './options';
 import { ServerState, ServerStateCookieOptions } from './state';
 
 /**
@@ -133,6 +133,12 @@ export class Server<A = ServerApplicationState> {
      * Server Auth: properties and methods
      */
     readonly auth: ServerAuth;
+
+    /**
+     * The request completion audit log, or `null` when `server.options.audit` is not configured.
+     * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-serveraudit)
+     */
+    readonly audit: ServerAudit | null;
 
     /**
      * Links another server to the initialize/start/stop state of the current server by calling the

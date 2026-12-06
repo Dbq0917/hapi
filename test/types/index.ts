@@ -3,6 +3,7 @@ import { expect } from '@hapi/code';
 import * as CatboxMemory from '@hapi/catbox-memory';
 
 import {
+    AuditEntry,
     Plugin,
     ReqRef,
     ReqRefDefaults,
@@ -45,6 +46,20 @@ check.type<Server>(server);
 check.type<MyServer>(server);
 
 server.app.multi = 10;
+
+const auditServer = createServer({
+    audit: {
+        path: '/tmp/audit',
+        maxBytes: 1024 * 1024,
+        maxFiles: 3
+    }
+});
+
+if (auditServer.audit) {
+    auditServer.audit.append({ status: 200 });
+    check.type<Promise<AuditEntry[]>>(auditServer.audit.read());
+    auditServer.audit.close();
+}
 
 const genericRoute: ServerRoute = {
     method: 'GET',

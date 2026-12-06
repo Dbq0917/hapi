@@ -43,6 +43,26 @@ simply a reference made available anywhere a `server` reference is provided.
 Note the difference between `server.settings.app` which is used to store static configuration
 values and [`server.app`](#server.app) which is meant for storing run-time state.
 
+#### <a name="server.options.audit" /> `server.options.audit`
+
+Default value: `false` (disabled).
+
+Enables the request completion audit log. When configured, every completed request is appended as
+a single JSON line to a `requests.log` volume inside the configured directory and can be read back
+via [`server.audit`](#server.audit). Can be `false` or an object with the following keys:
+
+- `path` - (required) the directory holding the audit volume. Created when missing.
+
+- `maxBytes` - the size at which the current segment is rotated aside (`requests.log.1`,
+    `requests.log.2`, ...). Defaults to `10485760` (10 MB).
+
+- `maxFiles` - the maximum number of segments kept, including the current one. The oldest segment
+    is discarded on rotation once the limit is reached. Defaults to `5`.
+
+Writes are performed with a single atomic append per entry, so multiple processes (or workers)
+sharing the same volume never interleave lines and the volume reads back in completion order.
+Write failures (e.g. a full disk) are swallowed and never affect the request being logged.
+
 #### <a name="server.options.autolisten" /> `server.options.autoListen`
 
 Default value: `true`.
@@ -358,6 +378,25 @@ const handler = function (request, h) {
     return request.server.app.key;        // 'value'
 };
 ```
+
+#### <a name="server.audit" /> `server.audit`
+
+Access: read only.
+
+The request completion audit log, or `null` when [`server.options.audit`](#server.options.audit)
+is not configured. Provides the following methods:
+
+- `append(entry)` - appends a single entry to the volume. Never throws.
+
+- `read()` - returns a promise resolving to the volume entries, oldest segment first. Entries
+    written by the current version are objects with the keys `v` (`2`), `time`, `seq`, `pid`,
+    `id`, `method`, `path`, `status`, and `ms`. Legacy plain text lines in the
+    `time|method|path|status` format are returned with `v` set to `1` and defaults filled in for
+    the fields the legacy format does not carry. Lines that match neither format are preserved as
+    `{ corrupt: true, raw }` without affecting other entries, and a torn trailing line left by an
+    interrupted write is dropped on its own.
+
+- `close()` - closes the underlying file handle (called automatically on server stop).
 
 #### <a name="server.auth.api" /> `server.auth.api`
 
