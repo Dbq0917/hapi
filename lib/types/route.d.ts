@@ -146,7 +146,7 @@ export type RouteOptionsCache = {
  * * origin - an array of allowed origin servers strings ('Access-Control-Allow-Origin'). The array can contain any combination of fully qualified origins along with origin strings containing a
  * wildcard '*' character, or a single '*' origin string. If set to 'ignore', any incoming Origin header is ignored (present or not) and the 'Access-Control-Allow-Origin' header is set to '*'.
  * Defaults to any origin ['*'].
- * * maxAge - number of seconds the browser should cache the CORS response ('Access-Control-Max-Age'). The greater the value, the longer it will take before the browser checks for changes in policy.
+ * * maxAge - number of whole seconds the browser should cache the CORS response ('Access-Control-Max-Age'). Must be a positive integer; fractional values and 0 are rejected during option validation.
  * Defaults to 86400 (one day).
  * * headers - a strings array of allowed headers ('Access-Control-Allow-Headers'). Defaults to ['Accept', 'Authorization', 'Content-Type', 'If-None-Match'].
  * * additionalHeaders - a strings array of additional headers to headers. Use this to keep the default headers in place.
@@ -163,7 +163,7 @@ export interface RouteOptionsCors {
      */
     origin?: string[] | '*' | 'ignore' | undefined;
     /**
-     * number of seconds the browser should cache the CORS response ('Access-Control-Max-Age'). The greater the value, the longer it will take before the browser checks for changes in policy.
+     * number of whole seconds the browser should cache the CORS response ('Access-Control-Max-Age'). Must be a positive integer; fractional values and 0 are rejected during option validation.
      * Defaults to 86400 (one day).
      */
     maxAge?: number | undefined;
@@ -683,8 +683,8 @@ export interface CommonRouteProperties<Refs extends ReqRef = ReqRefDefaults> {
      * * origin - an array of allowed origin servers strings ('Access-Control-Allow-Origin'). The array can contain any combination of fully qualified origins along with origin strings containing a
      * wildcard '*' character, or a single '*' origin string. If set to 'ignore', any incoming Origin header is ignored (present or not) and the 'Access-Control-Allow-Origin' header is set to '*'.
      * Defaults to any origin ['*'].
-     * * maxAge - number of seconds the browser should cache the CORS response ('Access-Control-Max-Age'). The greater the value, the longer it will take before the browser checks for changes in
-     * policy. Defaults to 86400 (one day).
+ * * maxAge - number of whole seconds the browser should cache the CORS response ('Access-Control-Max-Age'). Must be a positive integer; fractional values and 0 are rejected during option
+ * validation. Defaults to 86400 (one day).
      * * headers - a strings array of allowed headers ('Access-Control-Allow-Headers'). Defaults to ['Accept', 'Authorization', 'Content-Type', 'If-None-Match'].
      * * additionalHeaders - a strings array of additional headers to headers. Use this to keep the default headers in place.
      * * exposedHeaders - a strings array of exposed headers ('Access-Control-Expose-Headers'). Defaults to ['WWW-Authenticate', 'Server-Authorization'].

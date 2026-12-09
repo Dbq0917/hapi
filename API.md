@@ -2886,9 +2886,10 @@ object with the following options:
   Origin header is ignored (present or not) and the 'Access-Control-Allow-Origin' header is set to
   `'*'`. Defaults to any origin `['*']`.
 
-- `maxAge` - number of seconds the browser should cache the CORS response
-  ('Access-Control-Max-Age'). The greater the value, the longer it will take before the browser
-  checks for changes in policy. Defaults to `86400` (one day).
+- `maxAge` - number of whole seconds the browser should cache the CORS response
+  ('Access-Control-Max-Age'). The value must be a positive integer; fractional values and `0`
+  are rejected when the server or route options are validated. The greater the value, the longer
+  it will take before the browser checks for changes in policy. Defaults to `86400` (one day).
 
 - `headers` - a strings array of allowed headers ('Access-Control-Allow-Headers'). Defaults to
   `['Accept', 'Authorization', 'Content-Type', 'If-None-Match']`.

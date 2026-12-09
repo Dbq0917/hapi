@@ -1,5 +1,7 @@
 'use strict';
 
+const Http = require('http');
+
 const Boom = require('@hapi/boom');
 const Code = require('@hapi/code');
 const Hapi = require('..');
@@ -153,8 +155,8 @@ describe('CORS', () => {
         expect(res3.headers['access-control-allow-credentials']).to.not.exist();
 
         const res4 = await server.inject({ method: 'OPTIONS', url: '/', headers: { origin: 'http://example.org/', 'access-control-request-method': 'GET' } });
-        expect(res4.statusCode).to.equal(200);
-        expect(res4.result).to.equal({ message: 'CORS error: Origin not allowed' });
+        expect(res4.statusCode).to.equal(403);
+        expect(res4.result.message).to.equal('CORS error: Origin not allowed');
         expect(res4.headers['access-control-allow-credentials']).to.not.exist();
         expect(res4.headers['access-control-allow-origin']).to.not.exist();
     });
@@ -446,7 +448,7 @@ describe('CORS', () => {
             });
 
             const res = await server.inject({ method: 'OPTIONS', url: '/', headers: { origin: 'http://example.com/', 'access-control-request-method': 'GET' } });
-            expect(res.statusCode).to.equal(200);
+            expect(res.statusCode).to.equal(403);
             expect(res.result.message).to.equal('CORS error: Origin not allowed');
         });
 
@@ -609,8 +611,155 @@ describe('CORS', () => {
                 }
             });
 
-            expect(res.statusCode).to.equal(200);
+            expect(res.statusCode).to.equal(403);
             expect(res.result.message).to.equal('CORS error: Some headers are not allowed');
+        });
+
+        it('ignores empty comma segments in requested headers', async () => {
+
+            const server = Hapi.server({
+                routes: {
+                    cors: {
+                        additionalHeaders: ['X-Api-Key', 'X-Token']
+                    }
+                }
+            });
+            server.route({ method: 'GET', path: '/api', handler: () => 'ok', options: { cors: true } });
+
+            const res = await server.inject({
+                method: 'OPTIONS',
+                url: '/api',
+                headers: {
+                    origin: 'https://b.example.com',
+                    'access-control-request-method': 'GET',
+                    'access-control-request-headers': 'X-Api-Key, X-Token,'
+                }
+            });
+
+            expect(res.statusCode).to.equal(200);
+            expect(res.result).to.be.null();
+            expect(res.headers['access-control-allow-origin']).to.equal('https://b.example.com');
+            expect(res.headers['access-control-allow-headers']).to.equal('Accept,Authorization,Content-Type,If-None-Match,X-Api-Key,X-Token');
+            expect(res.headers['access-control-max-age']).to.equal('86400');
+        });
+
+        it('ignores repeated empty segments and surrounding whitespace', async () => {
+
+            const server = Hapi.server({
+                routes: {
+                    cors: {
+                        additionalHeaders: ['X-Api-Key', 'X-Token']
+                    }
+                }
+            });
+            server.route({ method: 'GET', path: '/api', handler: () => 'ok', options: { cors: true } });
+
+            const res = await server.inject({
+                method: 'OPTIONS',
+                url: '/api',
+                headers: {
+                    origin: 'https://b.example.com',
+                    'access-control-request-method': 'GET',
+                    'access-control-request-headers': ' X-Api-Key , , X-Token ,\t'
+                }
+            });
+
+            expect(res.statusCode).to.equal(200);
+            expect(res.headers['access-control-allow-headers']).to.equal('Accept,Authorization,Content-Type,If-None-Match,X-Api-Key,X-Token');
+        });
+
+        it('uses one 403 status for response event and the wire response', async () => {
+
+            const server = Hapi.server({
+                routes: {
+                    cors: {
+                        additionalHeaders: ['X-Api-Key', 'X-Token']
+                    }
+                }
+            });
+            server.route({ method: 'GET', path: '/api', handler: () => 'ok', options: { cors: true } });
+
+            const observed = [];
+            server.events.on('response', (request) => {
+
+                observed.push({
+                    eventStatus: request.response.statusCode,
+                    wireStatus: request.raw.res.statusCode
+                });
+            });
+
+            await server.start();
+
+            try {
+                const wireStatus = await new Promise((resolve, reject) => {
+
+                    const req = Http.request({
+                        hostname: '127.0.0.1',
+                        port: server.info.port,
+                        path: '/api',
+                        method: 'OPTIONS',
+                        headers: {
+                            Origin: 'https://b.example.com',
+                            'Access-Control-Request-Method': 'GET',
+                            'Access-Control-Request-Headers': 'X-Unknown,'
+                        }
+                    }, (res) => {
+
+                        res.resume();
+                        res.on('end', () => resolve(res.statusCode));
+                    });
+
+                    req.on('error', reject);
+                    req.end();
+                });
+
+                expect(wireStatus).to.equal(403);
+                expect(observed).to.equal([{ eventStatus: 403, wireStatus: 403 }]);
+            }
+            finally {
+                await server.stop();
+            }
+        });
+
+        it('accepts a positive integer maxAge in the preflight header', async () => {
+
+            const server = Hapi.server({ routes: { cors: { maxAge: 1 } } });
+            server.route({ method: 'GET', path: '/', handler: () => 'ok' });
+
+            const res = await server.inject({
+                method: 'OPTIONS',
+                url: '/',
+                headers: {
+                    origin: 'http://test.example.com',
+                    'access-control-request-method': 'GET'
+                }
+            });
+
+            expect(res.statusCode).to.equal(200);
+            expect(res.headers['access-control-max-age']).to.equal('1');
+        });
+
+        it('rejects fractional maxAge when server options are validated', () => {
+
+            expect(() => Hapi.server({ routes: { cors: { maxAge: 1.5 } } }))
+                .to.throw(/must be an integer/);
+        });
+
+        it('rejects zero maxAge when route options are validated', () => {
+
+            const server = Hapi.server();
+
+            const registerWithZeroMaxAge = () => {
+
+                server.route({
+                    method: 'GET',
+                    path: '/',
+                    handler: () => 'ok',
+                    options: { cors: { maxAge: 0 } }
+                });
+            };
+
+            expect(registerWithZeroMaxAge).to.throw(/must be a positive number/);
         });
 
         it('allows credentials', async () => {
