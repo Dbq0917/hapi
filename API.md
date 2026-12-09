@@ -3265,6 +3265,37 @@ Default value: `'error'` (return an Internal Server Error (500) error response).
 A [`failAction` value](#lifecycle-failAction) which defines what to do when a response fails
 payload validation.
 
+#### <a name="route.options.response.integrity" /> `route.options.response.integrity`
+
+Default value: `false` (disabled).
+
+When enabled, the response payload is checksummed incrementally as it is streamed and the resulting
+digest is sent as an HTTP [trailer field](https://tools.ietf.org/html/rfc7230#section-4.1.2). The
+trailer name is declared up front using the `Trailer` response header, so a downstream recipient
+(e.g. a gateway or CDN) can recompute the digest over the bytes it received and detect truncated or
+corrupted responses, even when the status code was already sent as `200`.
+
+Because the digest is computed over the stream one chunk at a time, the full payload is never
+buffered in memory. To make trailers possible, the `Content-Length` header is removed and the
+response is sent using chunked transfer encoding, which also means time to first byte is no later
+than buffering the whole response.
+
+The option is not applied to error responses, `HEAD` requests, `204`/`304` responses, or range
+requests (`206`) — those are transmitted exactly as if the option was disabled.
+
+Available settings:
+
+- `algorithms` - an array of digest algorithm names supported by
+  [`crypto.createHash()`](https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options).
+  Only the first entry is used. Defaults to `['sha256']`.
+- `encoding` - the digest serialization, either `'hex'` (default) or `'base64'`.
+- `trailer` - the trailer field name. Must be a valid HTTP token and cannot be a hop-by-hop or
+  forbidden header name (e.g. `content-length`, `transfer-encoding`, `trailer`). Defaults to
+  `'content-checksum'`.
+
+An invalid algorithm or trailer name fails the response with a `500` error before any response
+header is written.
+
 #### <a name="route.options.response.modify" /> `route.options.response.modify`
 
 Default value: `false`.

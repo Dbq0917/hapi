@@ -384,7 +384,38 @@ export type RouteOptionsResponseSchema =
  * Processing rules for the outgoing response.
  * [See docs](https://github.com/hapijs/hapi/blob/master/API.md#-routeoptionsresponse)
  */
+export interface RouteOptionsResponseIntegrity {
+    /**
+     * @default ['sha256'].
+     * An array of digest algorithm names supported by `crypto.createHash()`. Only the first algorithm is used.
+     */
+    algorithms?: string[] | undefined;
+
+    /**
+     * @default 'hex'.
+     * The encoding used to serialize the checksum value.
+     */
+    encoding?: 'hex' | 'base64' | undefined;
+
+    /**
+     * @default 'content-checksum'.
+     * The name of the HTTP trailer field carrying the checksum. Must be a valid token and cannot be a
+     * hop-by-hop or forbidden header name.
+     */
+    trailer?: string | undefined;
+}
+
 export interface RouteOptionsResponse {
+    /**
+     * @default false (disabled).
+     * When enabled, the response payload is checksummed incrementally while streaming and the checksum is sent as an
+     * HTTP trailer field declared via the `Trailer` response header. This allows large responses to be verified for
+     * truncation without buffering the entire payload in memory. Enabling this option removes the `Content-Length`
+     * header and switches the response to chunked transfer encoding. Not applied to error, HEAD, 204, 304, or range
+     * (206) responses.
+     */
+    integrity?: false | RouteOptionsResponseIntegrity | undefined;
+
     /**
      * @default 204.
      * The default HTTP status code when the payload is considered empty. Value can be 200 or 204. Note that a 200 status code is converted to a 204 only at the time of response transmission (the
